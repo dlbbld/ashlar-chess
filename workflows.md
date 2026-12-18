@@ -238,7 +238,9 @@ before the PR, so a packaging/signing failure is fixed there rather than after t
 `main` before the tag. Build the published binary from the verified tag. Review the staged bundle before the
 irreversible Central Portal publication, then use the same tag for the GitHub release.
 
-Direct pushes to `main` are forbidden. A fix that changes tagged files needs a fresh branch, PR and version.
+Direct pushes to `main` are forbidden. If a packaging failure after the merge but before tagging requires
+a source change, use a new branch and PR, keep the same version and repeat the affected checks.
+A fix that changes files under a pushed tag needs a fresh branch, PR and version.
 The release dry-run catches packaging issues before the PR.
 
 #### 1. Clear Eclipse warnings and infos
@@ -330,7 +332,7 @@ The first push makes the version tag permanent, even in draft. Never move, delet
 Daniel decides whether a name error is minor. If so, keep the tagged name everywhere. Other text confined
 to a draft can be corrected. A substantive change to tagged files or published assets requires the next
 unused version. For an abandoned candidate, delete only the unpublished GitHub draft if present, keep the
-tag, record the version as unreleased and never publish, deploy or archive it.
+tag and record the version as unreleased in [CHANGELOG.md](CHANGELOG.md). Never publish, deploy or archive it.
 
 #### 9. Publish to Maven Central
 
