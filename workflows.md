@@ -176,16 +176,31 @@ Check: PR title field is the release title only, no version. PR body starts with
 
 **8. Tag the release on main**
 
-Commands:
+Switch to `main`, fast-forward it and verify that its full SHA matches the merged release PR.
+Check that `X.Y.Z` is unused locally and on GitHub. Stop on any failure or mismatch.
 
 ```powershell
 git switch main
 git pull --ff-only
-git tag -a X.Y.Z -m "Release Title"
-git push origin X.Y.Z
+git rev-parse HEAD
+git tag --list X.Y.Z
+git ls-remote --tags origin refs/tags/X.Y.Z
 ```
 
-Check: local `main` is exactly the merged release commit before tagging.
+Only after both tag lookups succeed with empty results, substitute the verified full SHA below.
+
+```powershell
+git tag -a X.Y.Z MERGE_SHA -m "Release Title"
+if ($LASTEXITCODE -ne 0) { throw "Tag creation failed" }
+git push --no-follow-tags origin refs/tags/X.Y.Z
+if ($LASTEXITCODE -ne 0) { throw "Tag push failed" }
+git rev-parse refs/tags/X.Y.Z "refs/tags/X.Y.Z^{commit}" HEAD
+git ls-remote --exit-code origin refs/tags/X.Y.Z "refs/tags/X.Y.Z^{}"
+```
+
+Match the local tag object to the remote tag ref. The local tag's commit, remote `^{}` commit
+and clean checkout's `HEAD` must all equal the verified merge SHA before building. Stop on any
+failure or mismatch. Never overwrite a conflicting tag.
 
 **9. Publish to Maven Central**
 
@@ -195,11 +210,13 @@ Commands:
 mvn -Prelease deploy
 ```
 
-Check: review the staged deployment at <https://central.sonatype.com/publishing/deployments>. Publish only after the staged contents look correct.
+Review the staged deployment at <https://central.sonatype.com/publishing/deployments>. Publish only after the staged contents look correct. For failures, see [Maven Central recovery](#maven-central-recovery).
 
 **10. Create the GitHub Release**
 
-Commands:
+Keep GitHub release immutability enabled. The commands below assume no attachments.
+If attaching files, add `--draft` to the release command, then upload and verify every file
+before publishing. Publication locks the assets. Never edit or delete a published release or its files.
 
 ```powershell
 .\tools\build-release-notes.ps1 -Version X.Y.Z -Title "Release Title"
@@ -218,11 +235,11 @@ The release procedure is GitHub-PR-based, and the order is load-bearing: the wor
 and brought to a uniform auto-formatted / cleaned-up state; a release title is chosen up front and reused verbatim
 everywhere; artifacts are bumped before any gate runs; the full release bundle is built and signed **on the branch**
 before the PR, so a packaging/signing failure is fixed there rather than after the merge; the version bump must reach
-`main` before the tag; the tag must exist before the published binary is built; and the irreversible Central Portal
-publish is always the very last step.
+`main` before the tag. Build the published binary from the verified tag. Review the staged bundle before the
+irreversible Central Portal publication, then use the same tag for the GitHub release.
 
-Direct pushes to `main` are not allowed, so a packaging/signing failure found after merge forces a brand-new branch and
-PR. That is why the release dry-run happens before the PR.
+Direct pushes to `main` are forbidden. A fix that changes tagged files needs a fresh branch, PR and version.
+The release dry-run catches packaging issues before the PR.
 
 #### 1. Clear Eclipse warnings and infos
 
@@ -309,8 +326,11 @@ commit. Do not tag the release branch.
 The tag is annotated so it carries the release title as its message; no GPG signing of the tag itself is required by
 repo policy. Releases before this convention used unannotated tags; from here on, tags are annotated.
 
-Tag **before** Maven deploy: the artifact is built from the tagged commit, so the tag and the published jar are provably
-the same source.
+The first push makes the version tag permanent, even in draft. Never move, delete, recreate or reuse it.
+Daniel decides whether a name error is minor. If so, keep the tagged name everywhere. Other text confined
+to a draft can be corrected. A substantive change to tagged files or published assets requires the next
+unused version. For an abandoned candidate, delete only the unpublished GitHub draft if present, keep the
+tag, record the version as unreleased and never publish, deploy or archive it.
 
 #### 9. Publish to Maven Central
 
@@ -321,6 +341,14 @@ javadoc jars and uploads a single staged deployment.
 `autoPublish=false`, so the upload **stages** but does not go live. Review the main + sources + javadoc jars, their
 `.asc` signatures, and the flattened POM before releasing. Releasing is immutable and irreversible: once released, the
 `groupId:artifactId:version` triple is permanent and cannot be changed or unpublished.
+
+##### Maven Central recovery
+
+Check the deployment state before retrying. After a technical signing or upload failure, retry from the
+same verified tag if the source is unchanged and the version remains unpublished. Drop any abandoned
+staged deployment. If the fix changes tagged files, follow the replacement rule in step 8. Once Central
+has published a version, never deploy it again. If only the GitHub release is pending, continue at step 10
+using the same tag.
 
 #### 10. Create the GitHub Release
 

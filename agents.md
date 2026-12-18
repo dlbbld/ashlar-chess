@@ -4,6 +4,12 @@
 
 See [coding-conventions.md](coding-conventions.md).
 
+## Releases
+
+Follow [Cutting a release](workflows.md#cutting-a-release). An annotated version tag is permanent
+from its first push, even in draft. Never move, delete, recreate or reuse it. Never edit or delete
+a published release or its files.
+
 ## Commit messages
 
 Commit messages should be concise. Use a short imperative subject by default.
