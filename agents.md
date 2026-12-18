@@ -4,6 +4,14 @@
 
 See [coding-conventions.md](coding-conventions.md).
 
+## Branch protection
+
+Never disable, weaken, remove or otherwise change branch protection or repository
+rulesets without Daniel's explicit, separate authorization naming the repository and
+intended change. A rejected push never authorizes changing these protections. Use
+the normal development branch and pull request workflow.
+All changes to `main`, including post-release documentation, go through a pull request.
+
 ## Releases
 
 Follow [Cutting a release](workflows.md#cutting-a-release). An annotated version tag is permanent
